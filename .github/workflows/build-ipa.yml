@@ -11,11 +11,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download ios-export-e-dot2 --pattern 'ios-export.zip.part-*'
+          gh release download ios-export-full-20261229 --pattern 'ios-export.zip.part-*'
           ls -lh ios-export.zip.part-*
           cat ios-export.zip.part-* > ios-export.zip
           ls -lh ios-export.zip
-          echo "ba5afa97a5e4014c22a711de2c26f7afbd6262e58f3241ca4f0fc6ee0200e782 *ios-export.zip" | shasum -a 256 -c -
+          echo "2e922a6eaec14a405e9bb3b5aa80eff94bbde18e20e2a7af68a6c5b67c40af5c *ios-export.zip" | shasum -a 256 -c -
           unzip -q ios-export.zip
       - name: Build unsigned
         run: |
