@@ -11,16 +11,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download ios-export-z28 --pattern 'ios-export.zip.part-*'
+          gh release download ios-export-e-dot2 --pattern 'ios-export.zip.part-*'
           ls -lh ios-export.zip.part-*
           cat ios-export.zip.part-* > ios-export.zip
           ls -lh ios-export.zip
-          echo "b5e2ce7a03b08f6cd342b26cfd5f60d0e80fab607714ea314f2b2c02bb9651d3  ios-export.zip" | shasum -a 256 -c -
+          echo "ba5afa97a5e4014c22a711de2c26f7afbd6262e58f3241ca4f0fc6ee0200e782 *ios-export.zip" | shasum -a 256 -c -
           unzip -q ios-export.zip
       - name: Build unsigned
         run: |
           cd ios-export
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
       - name: Package IPA
         run: |
           APP=$(find ios-export/build -name "*.app" -path "*Release-iphoneos*" | head -1)
