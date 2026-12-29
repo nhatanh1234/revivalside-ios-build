@@ -1,19 +1,26 @@
 name: build-ipa
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: macos-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Download Xcode project zip
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -L -A "Mozilla/5.0" -H "HX-Request: true" -o ios-export.zip "https://fuckingfast.net/fgpn44a41x3o/download"
+          gh release download ios-export-z28 --pattern 'ios-export.zip.part-*'
+          ls -lh ios-export.zip.part-*
+          cat ios-export.zip.part-* > ios-export.zip
           ls -lh ios-export.zip
-          echo "037984aaf9c1c43fc6d24611e0f80712d73f58f90cbc9d9b1dc063e02840c7a1  ios-export.zip" | shasum -a 256 -c -
+          echo "b5e2ce7a03b08f6cd342b26cfd5f60d0e80fab607714ea314f2b2c02bb9651d3  ios-export.zip" | shasum -a 256 -c -
           unzip -q ios-export.zip
       - name: Build unsigned
         run: |
           cd ios-export
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package IPA
         run: |
           APP=$(find ios-export/build -name "*.app" -path "*Release-iphoneos*" | head -1)
