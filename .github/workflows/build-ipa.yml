@@ -6,7 +6,7 @@ jobs:
     steps:
       - name: Download Xcode project zip
         run: |
-          curl -L -A "Mozilla/5.0" -H "HX-Request: true" -o ios-export.zip "https://buzzheavier.com/fgpn44a41x3o/download"
+          curl -L -A "Mozilla/5.0" -H "HX-Request: true" -o ios-export.zip "https://fuckingfast.net/fgpn44a41x3o/download"
           ls -lh ios-export.zip
           echo "037984aaf9c1c43fc6d24611e0f80712d73f58f90cbc9d9b1dc063e02840c7a1  ios-export.zip" | shasum -a 256 -c -
           unzip -q ios-export.zip
