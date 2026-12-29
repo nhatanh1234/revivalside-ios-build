@@ -1,0 +1,27 @@
+name: build-ipa
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Download Xcode project zip
+        run: |
+          curl -L -A "Mozilla/5.0" -H "HX-Request: true" -o ios-export.zip "https://buzzheavier.com/fgpn44a41x3o/download"
+          ls -lh ios-export.zip
+          echo "037984aaf9c1c43fc6d24611e0f80712d73f58f90cbc9d9b1dc063e02840c7a1  ios-export.zip" | shasum -a 256 -c -
+          unzip -q ios-export.zip
+      - name: Build unsigned
+        run: |
+          cd ios-export
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          APP=$(find ios-export/build -name "*.app" -path "*Release-iphoneos*" | head -1)
+          echo "APP=$APP"; ls "$APP"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -r -q CounterSide-Unity.ipa Payload
+          ls -lh CounterSide-Unity.ipa; shasum -a 256 CounterSide-Unity.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CounterSide-Unity-ipa
+          path: CounterSide-Unity.ipa
