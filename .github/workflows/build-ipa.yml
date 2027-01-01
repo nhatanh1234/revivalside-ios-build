@@ -1,34 +1,69 @@
 name: build-ipa
-on: [push, workflow_dispatch]
+# Main-flow playtest IPA (user redirect 2027-01-01 19:40 +07): build the
+# current export for user iPhone play-test; full-logic tail continues after.
+# No pinned old tag/SHA: dispatch passes the NEW export release tag + SHA.
+"on":
+  workflow_dispatch:
+    inputs:
+      export_tag:
+        description: "GitHub Release tag holding ios-export.zip parts"
+        type: string
+        required: true
+      export_sha256:
+        description: "SHA-256 of reassembled ios-export.zip (64 hex)"
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
   build:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Download Xcode project zip
+      - name: Download Xcode project zip parts from release
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPORT_TAG: ${{ inputs.export_tag }}
+          EXPORT_SHA256: ${{ inputs.export_sha256 }}
         run: |
-          gh release download ios-export-full-20261229 --pattern 'ios-export.zip.part-*'
+          echo "$EXPORT_TAG" | grep -Eq '^ios-export-[0-9]{8}(-[0-9]+)?$' || { echo "bad export_tag $EXPORT_TAG" >&2; exit 1; }
+          echo "$EXPORT_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "export_sha256 must be 64 hex" >&2; exit 1; }
+          gh release download "$EXPORT_TAG" --repo nhatanh1234/revivalside-ios-build --pattern 'ios-export.zip.part-*'
           ls -lh ios-export.zip.part-*
           cat ios-export.zip.part-* > ios-export.zip
           ls -lh ios-export.zip
-          echo "2e922a6eaec14a405e9bb3b5aa80eff94bbde18e20e2a7af68a6c5b67c40af5c *ios-export.zip" | shasum -a 256 -c -
+          echo "$EXPORT_SHA256  ios-export.zip" | shasum -a 256 -c -
           unzip -q ios-export.zip
+          test -d ios-export/Unity-iPhone.xcodeproj
+      - name: Verify liblua54.a linked in pbxproj
+        run: |
+          PBX=ios-export/Unity-iPhone.xcodeproj/project.pbxproj
+          grep -E 'PBXFileReference.*liblua54\.a' "$PBX"
+          grep -E 'PBXBuildFile.*liblua54\.a' "$PBX"
+          test -f ios-export/Libraries/Plugins/iOS/liblua54.a
+          echo "959d6576d164c2edabf8788e0f6eeeaf8a73cbf0c50b8bddc7ddc1531e5af047  ios-export/Libraries/Plugins/iOS/liblua54.a" | shasum -a 256 -c -
+          nm ios-export/Libraries/Plugins/iOS/liblua54.a | grep -E ' T _lua_newstate$| T _luaL_newstate$'
       - name: Build unsigned
         run: |
           cd ios-export
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-      - name: Package IPA
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Mach-O + lua symbol gate, package IPA
         run: |
           APP=$(find ios-export/build -name "*.app" -path "*Release-iphoneos*" | head -1)
-          echo "APP=$APP"; ls "$APP"
+          echo "APP=$APP"; test -n "$APP"; ls "$APP"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          echo "CFBundleExecutable=$EXE"
+          file "$APP/$EXE" "$APP/Frameworks/UnityFramework.framework/UnityFramework"
+          file "$APP/Frameworks/UnityFramework.framework/UnityFramework" | grep -q 'arm64'
+          nm "$APP/Frameworks/UnityFramework.framework/UnityFramework" | grep -E ' T _lua_newstate$| T _luaL_newstate$'
+          rm -rf Payload CounterSide-Unity.ipa
           mkdir -p Payload && cp -R "$APP" Payload/
           zip -r -q CounterSide-Unity.ipa Payload
-          ls -lh CounterSide-Unity.ipa; shasum -a 256 CounterSide-Unity.ipa
+          ls -lh CounterSide-Unity.ipa
+          shasum -a 256 CounterSide-Unity.ipa | tee CounterSide-Unity.ipa.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: CounterSide-Unity-ipa
-          path: CounterSide-Unity.ipa
+          name: CounterSide-Unity-ipa-unsigned
+          path: |
+            CounterSide-Unity.ipa
+            CounterSide-Unity.ipa.sha256
+          if-no-files-found: error
